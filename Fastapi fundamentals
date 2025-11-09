@@ -1,0 +1,160 @@
+Did you ever thought why @app.get('/') or @app.post('/') are added above the functions what is the essence of it ?
+
+Solution :- Let's understand why it is needed in detail by reading below written explanation.
+
+In FastAPI, when you use decorators like @app.get() or @app.post(), you're registering a route with the application and these decorators internally add the route and its associated handler function to the app's routing table. 
+
+Before breaking down the logic of how route is registered within the application let's understand what are decorators.
+
+What is a decorator ?
+
+A decorator is a function that takes another function as input and returns a modified version of that function.
+
+Example:-
+def my_decorator(func):
+    def wrapper():
+        print("Before the function runs")
+        func()
+        print("After the function runs")
+    return wrapper
+
+@my_decorator
+def greet():
+    print("Hello!")
+
+greet = my_decorator(greet)
+
+Before the function runs
+Hello!
+After the function runs
+
+
+Now let's see how above concept is applied in the fastapi
+
+How @app.get() and @app.post() Work Internally
+FastAPI is built on top of Starlette (for the web parts) and Pydantic (for data validation). Here's what happens under the hood: 
+
+1. FastAPI App Initialization
+When you create a FastAPI app:
+
+from fastapi import FastAPI
+app = FastAPI()
+
+This app is an instance of the FastAPI class, which inherits from Starlette.
+
+2.Using Decorators to Register Routes
+When you write:
+@app.get("/items/{item_id}")
+async def read_item(item_id: int):
+    return {"item_id": item_id}
+
+So, @app.get() is essentially calling app.add_api_route() under the hood.
+app.add_api_route(
+    path="/items/{item_id}",
+    endpoint=read_item,
+    methods=["GET"]
+)
+
+3. What add_api_route() Does
+The add_api_route() method:
+Creates a Route object (from Starlette) with:
+
+The path (/items/{item_id})
+The HTTP method (GET)
+The endpoint function (read_item)
+Dependencies, response models, status codes, etc.
+
+4. Routing Table
+The routing table is essentially a list of Route objects. Each Route contains:
+
+path: The URL path pattern (e.g., /items/{item_id})
+endpoint: The function to call when the route is matched
+methods: List of HTTP methods (e.g., ["GET"])
+name: Optional name for the route
+response_model, dependencies, etc.
+
+
+When a request comes in:
+
+FastAPI (via Starlette) matches the request path and method against the routing table.
+If a match is found, it calls the corresponding endpoint function (read_item), passing in the path and query parameters.
+
+
+Code to see the routing table.
+
+for route in app.routes:
+    print(f"Path: {route.path}, Name: {route.name}, Methods: {route.methods}")
+
+
+Let's go through all the main HTTP method decorators in FastAPI and explain how each one works internally, just like we did for @app.get() and @app.post().
+
+
+
+@app.patch(path)
+
+Purpose: Partially update a resource.
+HTTP Method: PATCH
+Internally calls: add_api_route(path, endpoint, methods=["PATCH"])
+Used for: Updating only specific fields.
+Returns: Updated resource or status.
+
+
+@app.get(path)
+
+Purpose: Retrieve data (read-only).
+HTTP Method: GET
+Internally calls: add_api_route(path, endpoint, methods=["GET"])
+Used for: Fetching resources, listing items, etc.
+Returns: Data in response body.
+
+
+@app.post(path)
+
+Purpose: Create a new resource.
+HTTP Method: POST
+Internally calls: add_api_route(path, endpoint, methods=["POST"])
+Used for: Submitting forms, creating database entries.
+Returns: Confirmation or created resource.
+
+
+@app.put(path)
+
+Purpose: Replace an existing resource entirely.
+HTTP Method: PUT
+Internally calls: add_api_route(path, endpoint, methods=["PUT"])
+Used for: Full updates (e.g., replacing a record).
+Returns: Updated resource or status.
+
+
+@app.delete(path)
+
+Purpose: Delete a resource.
+HTTP Method: DELETE
+Internally calls: add_api_route(path, endpoint, methods=["DELETE"])
+Used for: Removing items from a database or system.
+Returns: Confirmation or status.
+
+
+ @app.options(path)
+
+Purpose: Describe communication options for the target resource.
+HTTP Method: OPTIONS
+Internally calls: add_api_route(path, endpoint, methods=["OPTIONS"])
+Used for: CORS preflight requests.
+Returns: Allowed methods, headers, etc.
+
+@app.head(path)
+
+Purpose: Same as GET, but without the response body.
+HTTP Method: HEAD
+Internally calls: add_api_route(path, endpoint, methods=["HEAD"])
+Used for: Checking if a resource exists or getting metadata.
+Returns: Headers only.
+
+
+
+
+
+
+
+
