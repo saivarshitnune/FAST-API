@@ -1,0 +1,104 @@
+1. Vertical Scaling (ASGI + Gunicorn + Workers):-
+
+Code:- gunicorn main:app -w 4 -k uvicorn.workers.UvicornWorker  (This uses 4 workers to utilize multiple CPU cores.)
+
+
+
+2. Rate Limiting with slowapi :-
+
+Code:- 
+
+from fastapi import FastAPI, Request
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+
+limiter = Limiter(key_func=get_remote_address)
+app = FastAPI()
+app.state.limiter = limiter
+app.add_exception_handler(429, _rate_limit_exceeded_handler)
+
+@app.get("/limited")
+@limiter.limit("5/minute")
+async def limited_endpoint(request: Request):
+    return {"message": "Rate limit applied"}
+
+
+3. Load balancing :-(NGINX config snippet to load balance FastAPI instances)
+
+upstream fastapi_app {
+    server 127.0.0.1:8000;
+    server 127.0.0.1:8001;
+}
+
+server {
+    listen 80;
+    location / {
+        proxy_pass http://fastapi_app;
+    }
+}
+
+4.Caching with Redis:-
+
+import aioredis
+from fastapi import FastAPI
+
+app = FastAPI()
+redis = aioredis.from_url("redis://localhost")
+
+@app.get("/cache")
+async def cache_example():
+    cached = await redis.get("key")
+    if cached:
+        return {"cached": cached.decode()}
+    await redis.set("key", "value", ex=60)
+    return {"message": "Cached for 60 seconds"}
+
+
+5.Async Task Queue with Celery:-
+
+from celery import Celery
+
+celery_app = Celery("worker", broker="redis://localhost")
+
+@celery_app.task
+def background_task(x, y):
+    return x + y
+
+from fastapi import FastAPI
+from celery_worker import background_task
+
+app = FastAPI()
+
+@app.get("/task")
+def run_task():
+    background_task.delay(5, 7)
+    return {"message": "Task dispatched"}
+
+
+
+6.Database Optimization with SQLAlchemy + Connection Pooling
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+DATABASE_URL = "postgresql://user:pass@localhost/db"
+engine = create_engine(DATABASE_URL, pool_size=10, max_overflow=20)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+7.Security with OAuth2 + JWT
+from fastapi import Depends, HTTPException
+from fastapi.security import OAuth2PasswordBearer
+import jwt
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+
+SECRET_KEY = "your-secret"
+
+def verify_token(token: str = Depends(oauth2_scheme)):
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=["HS256"])
+        return payload
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+
+
