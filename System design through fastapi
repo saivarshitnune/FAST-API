@@ -119,6 +119,55 @@ server {
     }
 }
 
+
+The Upstream block :-
+upstream fastapi_app {
+    server 127.0.0.1:8000;
+    server 127.0.0.1:8001;
+}
+
+Purpose:
+This defines a group of backend servers (called an upstream). In your case, these are two FastAPI instances running locally on ports 8000 and 8001.
+
+How it works:
+When a request comes in, NGINX will forward it to one of these servers. By default, NGINX uses round-robin load balancing, meaning it alternates requests between the servers to distribute the load evenly.
+
+Why use it:
+FastAPI is single-threaded by default (unless you use workers via Uvicorn/Gunicorn). Running multiple instances and load balancing them improves concurrency and performance.
+
+The Server Block :-
+server {
+    listen 80;
+    location / {
+        proxy_pass http://fastapi_app;
+    }
+}
+
+Key parts:
+listen 80; → NGINX will accept incoming HTTP requests on port 80.
+location / { ... } → Matches all requests to the root path /.
+proxy_pass http://fastapi_app; → Forwards the request to the upstream group you defined earlier (fastapi_app).
+
+
+Effect:
+Any request to http://your-nginx-server/ will be proxied to one of the FastAPI instances (8000 or 8001) based on the load balancing strategy.
+
+What happens under the hood ?
+ Client sends a request to NGINX on port 80.
+ NGINX picks one of the servers in fastapi_app (using round-robin by default).
+ NGINX forwards the request to that FastAPI instance.
+ FastAPI processes the request and sends the response back through NGINX to the client.
+
+
+Optional Enhancements
+You might want to add:
+ Health checks: Ensure NGINX only sends traffic to healthy FastAPI instances.
+ Sticky sessions: If your app needs session persistence.
+ Load balancing algorithms:
+    least_conn; → Send to the server with the fewest active connections.
+    ip_hash; → Same client IP always goes to the same server.
+
+
 4.Caching with Redis:-
 
 import aioredis
@@ -134,6 +183,35 @@ async def cache_example():
         return {"cached": cached.decode()}
     await redis.set("key", "value", ex=60)
     return {"message": "Cached for 60 seconds"}
+
+FastAPI + Redis Caching (Async)
+
+Goal: Store and retrieve temporary data in Redis to improve performance and reduce repeated computations.
+How it works:
+
+Connect to Redis using aioredis.from_url("redis://localhost") for asynchronous operations.
+Check if a key exists with await redis.get("key").
+
+If found → return cached value.
+
+
+If not found, set the key with await redis.set("key", "value", ex=60):
+
+ex=60 means the key expires in 60 seconds.
+
+
+Return response indicating whether data was retrieved from cache or newly cached.
+
+
+Benefits:
+
+Faster responses (in-memory storage).
+Automatic expiration (TTL) prevents stale data.
+Ideal for high-performance APIs.
+
+
+
+
 
 
 5.Async Task Queue with Celery:-
